@@ -34,4 +34,18 @@ class LiLTInference:
         self.model.eval()
         self.id2label = self.model.config.id2label
 
+    def _prepare_chunks(self, words: list[str], bboxes: list[list[int]]):
+        """Tokenize OCR words into subwords and align bounding boxes to each token."""
+        # Convert pre-split words into subword token IDs without special tokens or truncation
+        encoding = self.tokenizer(
+            words,
+            is_split_into_words=True,
+            add_special_tokens=False,
+            truncation=False,
+        )
+
+        # Extract numeric token IDs and their mapping back to original word indices
+        input_ids = encoding["input_ids"]
+        word_ids = encoding.word_ids()
+
 
