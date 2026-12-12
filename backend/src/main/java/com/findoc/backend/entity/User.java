@@ -1,0 +1,45 @@
+package  com.findoc.backend.entity;
+
+import jakarta.persistence.*;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDate;
+import java.util.UUID;
+@Entity
+@Table(name="users")
+@Getter
+@Setter
+@NoArgsConstructor
+public class User {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(nullable = false)
+    private String fullName;
+
+    @Column(nullable = false,unique = true)
+    private String email;
+
+    @Column(nullable = false)
+    private String password_hash;
+
+    @Column(nullable = false)
+    private boolean isVerified = false;
+
+    @Column(nullable = false,updatable = false)
+    private LocalDateTime createdAt;
+    @PrePersist
+    protected  void onCreate(){
+        this.createdAt = LocalDateTime.now();
+    }
+}
+
+
+
+
