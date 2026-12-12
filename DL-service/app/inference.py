@@ -39,13 +39,38 @@ class LiLTInference:
         # Convert pre-split words into subword token IDs without special tokens or truncation
         encoding = self.tokenizer(
             words,
-            is_split_into_words=True,
+            boxes = bboxes,
             add_special_tokens=False,
             truncation=False,
         )
-
+    
         # Extract numeric token IDs and their mapping back to original word indices
         input_ids = encoding["input_ids"]
+        aligned_bboxes = encoding["bbox"]
         word_ids = encoding.word_ids()
+
+        return input_ids,aligned_bboxes,word_ids
+
+    def predict_page(self,words:list[str],bboxes: list[list[int]]) -> list[tuple[str,str]]:
+
+        if not words:
+            return []
+
+        input_ids,aligned_bboxes,word_ids = self._prepare_chunks(words,aligned_bboxes)
+
+        cls_id = self.tokenizer.cls_token_id # 0
+        sep_id = self.tokenizer.sep_token_id # 2
+
+        ids = [cls_id] + input_ids + [sep_id] 
+        
+
+
+        
+        
+
+
+
+
+
 
 
