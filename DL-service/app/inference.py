@@ -61,7 +61,12 @@ class LiLTInference:
         cls_id = self.tokenizer.cls_token_id # 0
         sep_id = self.tokenizer.sep_token_id # 2
 
-        ids = [cls_id] + input_ids + [sep_id] 
+        ids = [cls_id] + input_ids + [sep_id] # [0,...... ,2]
+        boxes = [[0,0,0,0]] + aligned_bboxes + [[0,0,0,0]]
+        wids = [None] + word_ids + [None]
+
+        attention_mask = [1] * len(ids)
+
         
 
 
