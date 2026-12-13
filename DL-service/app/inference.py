@@ -56,26 +56,43 @@ class LiLTInference:
         if not words:
             return []
 
-        input_ids,aligned_bboxes,word_ids = self._prepare_chunks(words,aligned_bboxes)
+        input_ids,aligned_bboxes,word_ids = self._prepare_chunks(words,bboxes)
 
         cls_id = self.tokenizer.cls_token_id # 0
         sep_id = self.tokenizer.sep_token_id # 2
 
         ids = [cls_id] + input_ids + [sep_id] # [0,...... ,2]
         boxes = [[0,0,0,0]] + aligned_bboxes + [[0,0,0,0]]
-        wids = [None] + word_ids + [None]
+        wids = [None] + word_ids + [None]  # wids will not go into tensor
 
         attention_mask = [1] * len(ids)
 
-        
+        input_ids_t  = torch.tensor([ids],dtype=torch.long,device=self.device)
 
+        boxes_t = torch.tensor([boxes],dtype=torch.long,device=self.device)
 
-        
-        
-
-
-
+        attention_mask_t = torch.tensor([attention_mask],
+                                        dtype=torch.long,device=self.device)
 
 
 
 
+        with torch.no_grad():
+            outputs = self.model(input_ids=input_ids_t,
+                                bbox=boxes_t,
+                                attention_mask=attention_mask_t)
+
+        pred_ids = outputs.logits.argmax(dim=-1)[0].tolist()
+        results = []
+        prev_word_idx = None
+
+        for pred_id,word_idx in zip(pred_ids,wids):
+            if word_idx is None or word_idx == prev_word_idx:
+                continue
+            results.append((words[word_idx],self.id2label[pred_id]))
+            prev_word_idx = word_idx
+
+        return results
+
+    
+            
