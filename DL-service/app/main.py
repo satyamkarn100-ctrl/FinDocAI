@@ -5,6 +5,7 @@ from app.inference import LiLTInference
 from app.ocr import DocTROCR
 from app.schemas import ExtractedEntity, ExtractionResponse
 from app.validator import validate_upload
+from app.parser import parse_invoice_fields
 
 
 @asynccontextmanager
@@ -57,9 +58,11 @@ def extract_invoice(file: UploadFile = File(...)) -> ExtractionResponse:
                     all_fields[field_name] = []
                 all_fields[field_name].extend(entity_list)
 
+        parsed_invoice = parse_invoice_fields(all_fields)
         return ExtractionResponse(
             filename=file.filename or "unknown",
             page_count=len(pages),
+            parsed=parsed_invoice,
             fields=all_fields,
         )
 
