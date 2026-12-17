@@ -1,4 +1,5 @@
 package com.findoc.backend.controller;
+import com.findoc.backend.service.InvoiceService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -37,4 +38,11 @@ public class FileUploadController {
             }
         }
     }
+    private final InvoiceService invoiceService;
+
+    public FileUploadController(InvoiceService invoiceService){
+        this.invoiceService = invoiceService;
+    }
+    @PostMapping
+
 }
