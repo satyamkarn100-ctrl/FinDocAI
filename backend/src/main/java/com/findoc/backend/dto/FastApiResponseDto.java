@@ -1,37 +1,49 @@
 package com.findoc.backend.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jdk.jfr.DataAmount;
 import lombok.Data;
 
-@Data
-public class FastApiResponseDto{
-    @JsonProperty("invoice_number")
-    private String invoiceNumber;
+import java.util.Map;
 
-    @JsonProperty("total")
-    private Double total;
+public class FastApiResponseDto {
+    private String filename;
 
-    @JsonProperty("invoice_date")
-    private String invoiceDate;
+    @JsonProperty("page_count")
+    private Integer pageCount;
 
-    @JsonProperty("due_date")
-    private String dueDate;
+    private ParsedInvoice parsed;
 
-    @JsonProperty("seller_name")
-    private String sellerName;
+    private Map<String, Object> fields;
 
-    @JsonProperty("seller_address")
-    private String sellerAddress;
+    @Data
+    public static class ParsedInvoice {
 
-    @JsonProperty("customer_name")
-    private String customerName;
+        @JsonProperty("invoice_number")
+        private String invoiceNumber;
 
-    @JsonProperty("sub_total")
-    private Double subTotal;
+        @JsonProperty("total")
+        private Double total;
 
-    @JsonProperty("tax")
-    private Double tax;
+        @JsonProperty("invoice_date")
+        private String invoiceDate;
 
+        @JsonProperty("due_date")
+        private String dueDate;
+
+        @JsonProperty("seller_name")
+        private String sellerName;
+
+        @JsonProperty("seller_address")
+        private String sellerAddress;
+
+        @JsonProperty("customer_name")
+        private String customerName;
+
+        @JsonProperty("sub_total")
+        private Double subTotal;
+
+        @JsonProperty("tax")
+        private Double tax;
+    }
 }
-
-
