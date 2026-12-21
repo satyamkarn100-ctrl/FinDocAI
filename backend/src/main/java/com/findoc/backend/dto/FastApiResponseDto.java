@@ -1,12 +1,18 @@
 package com.findoc.backend.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import jdk.jfr.DataAmount;
 import lombok.Data;
+import org.springframework.http.ResponseEntity;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Map;
 
+@Data
 public class FastApiResponseDto {
+
     private String filename;
 
     @JsonProperty("page_count")
@@ -46,4 +52,6 @@ public class FastApiResponseDto {
         @JsonProperty("tax")
         private Double tax;
     }
+
+
 }
