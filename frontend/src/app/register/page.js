@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import axios from "axios";
 import {
   Eye,
   EyeOff,
@@ -15,24 +17,29 @@ import {
 } from "lucide-react";
 
 export default function RegisterPage() {
+  const router = useRouter();
+
+  const [step, setStep] = useState("register"); // "register" ya "otp"
   const [form, setForm] = useState({
     fullName: "",
     email: "",
     password: "",
     confirm: "",
   });
+  const [otp, setOtp] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const onChange = (e) =>
     setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
 
-  const onSubmit = (e) => {
+  const onSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
-    if (!form.fullName || !form.email || !form.password) {
+    if (!form.fullName.trim() || !form.email.trim() || !form.password) {
       setError("Please fill all required fields.");
       return;
     }
@@ -45,8 +52,50 @@ export default function RegisterPage() {
       return;
     }
 
-    // TODO: yaha apna register API call lagana
-    console.log("register:", form.fullName, form.email);
+    try {
+      setLoading(true);
+      await axios.post("http://localhost:8080/api/auth/register", {
+        fullName: form.fullName.trim(),
+        email: form.email.trim(),
+        password: form.password,
+      });
+
+      setStep("otp");
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Failed to create account. Try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onVerifyOtp = async (e) => {
+    e.preventDefault();
+    setError("");
+
+    if (otp.trim().length !== 6) {
+      setError("Please enter the 6-digit verification code.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const res = await axios.post(
+        "http://localhost:8080/api/auth/verify-otp",
+        {
+          email: form.email.trim(),
+          otp: otp.trim(),
+        }
+      );
+
+      localStorage.setItem("token", res.data.token);
+      router.push("/dashboard");
+    } catch (err) {
+      setError(err.response?.data?.message || "Invalid or expired OTP.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -87,114 +136,194 @@ export default function RegisterPage() {
 
           <ul className="reg-features">
             <li>
-              <span className="reg-ficon"><Zap size={22} /></span>
-              Fast &amp; Accurate Invoice Processing
+              <span className="reg-ficon">
+                <Zap size={22} />
+              </span>
+              Fast & Accurate Invoice Processing
             </li>
             <li>
-              <span className="reg-ficon"><BarChart3 size={22} /></span>
-              Smart Analytics &amp; Reports
+              <span className="reg-ficon">
+                <BarChart3 size={22} />
+              </span>
+              Smart Analytics & Reports
             </li>
             <li>
-              <span className="reg-ficon"><ShieldCheck size={22} /></span>
-              Secure &amp; Reliable
+              <span className="reg-ficon">
+                <ShieldCheck size={22} />
+              </span>
+              Secure & Reliable
             </li>
           </ul>
         </section>
 
         <section className="reg-card">
-          <h2>Create Account</h2>
-          <p className="reg-card-sub">
-            Join FinDoc AI and start managing your invoices smarter.
-          </p>
+          {step === "register" ? (
+            <>
+              <h2>Create Account</h2>
+              <p className="reg-card-sub">
+                Join FinDoc AI and start managing your invoices smarter.
+              </p>
 
-          <form onSubmit={onSubmit} className="reg-form">
-            <label htmlFor="fullName">Full Name <i>*</i></label>
-            <div className="reg-field">
-              <User size={18} className="reg-icon" />
-              <input
-                id="fullName"
-                name="fullName"
-                value={form.fullName}
-                onChange={onChange}
-                placeholder="Enter your full name"
-              />
-            </div>
+              <form onSubmit={onSubmit} className="reg-form">
+                <label htmlFor="fullName">
+                  Full Name <i>*</i>
+                </label>
+                <div className="reg-field">
+                  <User size={18} className="reg-icon" />
+                  <input
+                    id="fullName"
+                    name="fullName"
+                    value={form.fullName}
+                    onChange={onChange}
+                    placeholder="Enter your full name"
+                  />
+                </div>
 
-            <label htmlFor="email">Email Address <i>*</i></label>
-            <div className="reg-field">
-              <Mail size={18} className="reg-icon" />
-              <input
-                id="email"
-                name="email"
-                type="email"
-                value={form.email}
-                onChange={onChange}
-                placeholder="Enter your email address"
-              />
-            </div>
+                <label htmlFor="email">
+                  Email Address <i>*</i>
+                </label>
+                <div className="reg-field">
+                  <Mail size={18} className="reg-icon" />
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    value={form.email}
+                    onChange={onChange}
+                    placeholder="Enter your email address"
+                  />
+                </div>
 
-            <label htmlFor="password">Password <i>*</i></label>
-            <div className="reg-field">
-              <LockKeyhole size={18} className="reg-icon" />
-              <input
-                id="password"
-                name="password"
-                type={showPass ? "text" : "password"}
-                value={form.password}
-                onChange={onChange}
-                placeholder="Create a strong password"
-              />
-              <button
-                type="button"
-                className="reg-eye"
-                onClick={() => setShowPass((s) => !s)}
-                aria-label="Toggle password"
-              >
-                {showPass ? <Eye size={18} /> : <EyeOff size={18} />}
+                <label htmlFor="password">
+                  Password <i>*</i>
+                </label>
+                <div className="reg-field">
+                  <LockKeyhole size={18} className="reg-icon" />
+                  <input
+                    id="password"
+                    name="password"
+                    type={showPass ? "text" : "password"}
+                    value={form.password}
+                    onChange={onChange}
+                    placeholder="Create a strong password"
+                  />
+                  <button
+                    type="button"
+                    className="reg-eye"
+                    onClick={() => setShowPass((s) => !s)}
+                    aria-label="Toggle password"
+                  >
+                    {showPass ? <Eye size={18} /> : <EyeOff size={18} />}
+                  </button>
+                </div>
+
+                <label htmlFor="confirm">
+                  Confirm Password <i>*</i>
+                </label>
+                <div className="reg-field">
+                  <LockKeyhole size={18} className="reg-icon" />
+                  <input
+                    id="confirm"
+                    name="confirm"
+                    type={showConfirm ? "text" : "password"}
+                    value={form.confirm}
+                    onChange={onChange}
+                    placeholder="Confirm your password"
+                  />
+                  <button
+                    type="button"
+                    className="reg-eye"
+                    onClick={() => setShowConfirm((s) => !s)}
+                    aria-label="Toggle confirm password"
+                  >
+                    {showConfirm ? <Eye size={18} /> : <EyeOff size={18} />}
+                  </button>
+                </div>
+
+                {error && <p className="reg-error">{error}</p>}
+
+                <button
+                  type="submit"
+                  className="reg-primary"
+                  disabled={loading}
+                >
+                  <UserPlus size={18} />
+                  {loading ? "Creating..." : "Create Account"}
+                  <ArrowRight size={16} />
+                </button>
+              </form>
+
+              <div className="reg-divider">
+                <span /> or continue with <span />
+              </div>
+
+              <button type="button" className="reg-google">
+                <b>G</b> Sign up with Google
               </button>
-            </div>
 
-            <label htmlFor="confirm">Confirm Password <i>*</i></label>
-            <div className="reg-field">
-              <LockKeyhole size={18} className="reg-icon" />
-              <input
-                id="confirm"
-                name="confirm"
-                type={showConfirm ? "text" : "password"}
-                value={form.confirm}
-                onChange={onChange}
-                placeholder="Confirm your password"
-              />
-              <button
-                type="button"
-                className="reg-eye"
-                onClick={() => setShowConfirm((s) => !s)}
-                aria-label="Toggle confirm password"
-              >
-                {showConfirm ? <Eye size={18} /> : <EyeOff size={18} />}
-              </button>
-            </div>
+              <p className="reg-terms">
+                By creating an account, you agree to our{" "}
+                <Link href="/terms">Terms of Service</Link> and{" "}
+                <Link href="/privacy">Privacy Policy</Link>.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2>Verify Your Email</h2>
+              <p className="reg-card-sub">
+                Enter the 6-digit code sent to <strong>{form.email}</strong>
+              </p>
 
-            {error && <p className="reg-error">{error}</p>}
+              <form onSubmit={onVerifyOtp} className="reg-form">
+                <label htmlFor="otp">
+                  Verification Code <i>*</i>
+                </label>
+                <div className="reg-field">
+                  <ShieldCheck size={18} className="reg-icon" />
+                  <input
+                    id="otp"
+                    name="otp"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    placeholder="Enter 6-digit OTP"
+                  />
+                </div>
 
-            <button type="submit" className="reg-primary">
-              <UserPlus size={18} /> Create Account <ArrowRight size={16} />
-            </button>
-          </form>
+                {error && <p className="reg-error">{error}</p>}
 
-          <div className="reg-divider">
-            <span /> or continue with <span />
-          </div>
+                <button
+                  type="submit"
+                  className="reg-primary"
+                  disabled={loading}
+                >
+                  {loading ? "Verifying..." : "Verify & Continue"}
+                  <ArrowRight size={16} />
+                </button>
 
-          <button type="button" className="reg-google">
-            <b>G</b> Sign up with Google
-          </button>
-
-          <p className="reg-terms">
-            By creating an account, you agree to our{" "}
-            <Link href="/terms">Terms of Service</Link> and{" "}
-            <Link href="/privacy">Privacy Policy</Link>.
-          </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep("register");
+                    setOtp("");
+                    setError("");
+                  }}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: "#2563eb",
+                    cursor: "pointer",
+                    marginTop: "10px",
+                    fontSize: "14px",
+                  }}
+                >
+                  Wrong email? Go back
+                </button>
+              </form>
+            </>
+          )}
         </section>
       </main>
     </div>
