@@ -8,14 +8,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.time.LocalDate;
-import java.util.UUID;
 @Entity
 @Table(name="users")
 @Getter
 @Setter
 @NoArgsConstructor
-public class User {
+public class Users {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -31,6 +29,10 @@ public class User {
 
     @Column(nullable = false)
     private boolean isVerified = false;
+
+
+    private String otpCode;
+    private LocalDateTime otpExpiry;
 
     @Column(nullable = false,updatable = false)
     private LocalDateTime createdAt;
