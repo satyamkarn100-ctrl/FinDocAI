@@ -34,6 +34,8 @@ public class Users {
     private String otpCode;
     private LocalDateTime otpExpiry;
 
+    private boolean enabled = true;
+
     @Column(nullable = false,updatable = false)
     private LocalDateTime createdAt;
     @PrePersist
