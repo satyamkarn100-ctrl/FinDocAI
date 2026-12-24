@@ -19,16 +19,24 @@ public class AuthService{
     }
 
     public signupResponseDto register(
-            signupRequestDto signupRequestDto) {
+            signupRequestDto RequestDto) {
+
+        String email = RequestDto.getEmail();
+        String rawPassword = RequestDto.getPassword();
+
+        String hashedPassword = passwordEncoder.encode(rawPassword);
 
         Users user = new Users();
-        user.setEmail(signupRequestDto.getEmail());
-
-        String encodedPassword = passwordEncoder.encode(signupRequestDto.getPassword());
-
-        user.setPassword(encodedPassword);
+        user.setEmail(email);
+        user.setPassword_hash(hashedPassword);
         user.setEnabled(true);
 
+        Users savedUser = userRepository.save(user);
 
+        return new signupResponseDto(
+                savedUser.getEmail(),
+                savedUser.isEnabled(),
+                "User registered successfully"
+        );
     }
 }
