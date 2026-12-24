@@ -11,7 +11,8 @@ public class UserController {
 
     private AuthService authSerivce;
     public  UserController(AuthService authService){
-     this.authSerivce = authService;
+
+        this.authSerivce = authService;
     }
 
     @GetMapping("/hello")
@@ -20,11 +21,12 @@ public class UserController {
         return "Hello karn";
     }
 
-    @PostMapping
-    public ResponseEntity<signupResponseDto> register(
-            @RequestBody signupResponseDto registerRequestdto){
-        authSerivce.register(registerRequestdto);
-        return ResponseEntity.ok(authSerivce.register(registerRequestdto));
+    @PostMapping("/register")
+    public ResponseEntity<signupResponseDto> signup(
+            @RequestBody signupResponseDto registerRequestDto){
+        signupResponseDto response =  authSerivce.register(registerRequestDto);
+        return ResponseEntity.ok(response);
+
 
     }
 }
