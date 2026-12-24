@@ -21,12 +21,14 @@ public class AuthService{
     public signupResponseDto register(
             signupRequestDto RequestDto) {
 
+        String fullName = RequestDto.getFullName();
         String email = RequestDto.getEmail();
         String rawPassword = RequestDto.getPassword();
 
         String hashedPassword = passwordEncoder.encode(rawPassword);
 
         Users user = new Users();
+        user.setFullName(fullName);
         user.setEmail(email);
         user.setPassword_hash(hashedPassword);
         user.setEnabled(true);
