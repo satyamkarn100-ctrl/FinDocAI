@@ -1,9 +1,9 @@
 package com.findoc.backend.controller;
 
-import com.findoc.backend.dto.signupRequestDto;
+import com.findoc.backend.dto.SignupRequestDto;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import com.findoc.backend.dto.signupResponseDto;
+import com.findoc.backend.dto.SignupResponseDto;
 import com.findoc.backend.service.AuthService;
 
 @RestController
@@ -23,9 +23,9 @@ public class UserController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<signupResponseDto> signup(
-            @RequestBody signupRequestDto registerRequestDto){
-        signupResponseDto response =  authSerivce.register(registerRequestDto);
+    public ResponseEntity<SignupResponseDto> signup(
+            @RequestBody SignupRequestDto registerRequestDto){
+        SignupResponseDto response =  authSerivce.register(registerRequestDto);
         return ResponseEntity.ok(response);
 
 

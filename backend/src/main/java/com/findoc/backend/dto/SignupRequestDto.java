@@ -1,7 +1,13 @@
 package com.findoc.backend.dto;
 
-public class signupRequestDto {
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+
+public class SignupRequestDto {
     private String fullName;
+
+    @NotBlank
+    @Email
     private String email;
 
     private String password;

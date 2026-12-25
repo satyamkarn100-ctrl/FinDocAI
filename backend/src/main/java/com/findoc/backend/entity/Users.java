@@ -34,12 +34,20 @@ public class Users {
     private String otpCode;
     private LocalDateTime otpExpiry;
 
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private int otpAttempts = 0;
+
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private int otpSendCount = 0;
+
+
     private boolean enabled = true;
 
     @Column(nullable = false,updatable = false)
     private LocalDateTime createdAt;
     @PrePersist
     protected  void onCreate(){
+
         this.createdAt = LocalDateTime.now();
     }
 }

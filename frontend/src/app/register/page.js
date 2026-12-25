@@ -54,7 +54,7 @@ export default function RegisterPage() {
 
     try {
       setLoading(true);
-      await axios.post("http://localhost:8080/api/auth/register", {
+      await axios.post("http://localhost:8080/api/users/register", {
         fullName: form.fullName.trim(),
         email: form.email.trim(),
         password: form.password,

@@ -1,14 +1,14 @@
 package com.findoc.backend.dto;
 
-public class signupResponseDto {
+public class SignupResponseDto {
     private String email;
     private boolean enabled;
     private String message;
 
-    public signupResponseDto() {
+    public SignupResponseDto() {
     }
 
-    public signupResponseDto(String email, boolean enabled, String message) {
+    public SignupResponseDto(String email, boolean enabled, String message) {
         this.email = email;
         this.enabled = enabled;
         this.message = message;
