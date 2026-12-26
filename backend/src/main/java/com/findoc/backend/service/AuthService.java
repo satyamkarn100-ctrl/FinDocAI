@@ -59,6 +59,44 @@ public class AuthService{
                 savedUser.isEnabled(),
                 "User registered successfully"
         );
+
+    }
+    public SignupResponseDto verifyOtp(VerifyOtpRequestDto requestDto){
+        String email = requestDto.getEmail().trim().toLowerCase();
+        String enteredOtp = requestDto.getOtp().trim();
+
+        Users user = userRepository.findByEmail(email).
+                orElseThrow(
+                        () -> new RuntimeException("User not found"));
+
+        if (user.isEnabled()){
+            throw new RuntimeException("User is already verified");
+        }
+        if (user.getOtpAttempts() >=3){
+            throw new RuntimeException("Too many failed attempts. Please register again.");
+
+        }
+        if (user.getOtpExpiry() == null || LocalDateTime.now().
+                isAfter(user.getOtpExpiry())){
+            throw new RuntimeException("OTP has expired");
+        }
+        if (user.getOtpCode() == null || !passwordEncoder.matches(enteredOtp, user.getOtpCode())) {
+            user.setOtpAttempts(user.getOtpAttempts() + 1);
+            userRepository.save(user);
+            throw new RuntimeException("Invalid OTP");
+        }
+        user.setEnabled(true);
+        user.setOtpCode(null);
+        user.setOtpExpiry(null);
+        user.setOtpAttempts(0);
+
+        Users verifiedUser = userRepository.save(user);
+
+        return new SignupResponseDto(
+                verifiedUser.getEmail(),
+                verifiedUser.isEnabled(),
+                "Email verified successfully"
+        );
     }
 
 
