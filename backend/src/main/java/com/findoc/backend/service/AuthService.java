@@ -1,6 +1,7 @@
 package com.findoc.backend.service;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 import com.findoc.backend.entity.Users;
 import com.findoc.backend.repository.UserRepository;
@@ -20,27 +21,35 @@ public class AuthService{
         this.passwordEncoder = passwordEncoder;
     }
 
-    public SignupResponseDto register(
-            SignupRequestDto RequestDto) {
+    public SignupResponseDto register(SignupRequestDto requestDto) {
 
-        String fullName = RequestDto.getFullName();
-        String email = RequestDto.getEmail();
-        String rawPassword = RequestDto.getPassword();
+        String fullName = requestDto.getFullName().trim();
+        String email = requestDto.getEmail().trim().toLowerCase();
+        String rawPassword = requestDto.getPassword();
+
+        Users user = userRepository.findByEmail(email).orElse(null);
+
+        if (user != null && user.isEnabled()) {
+            throw new RuntimeException("Email is already registered");
+        }
+        if (user == null) {
+            user = new Users();
+            user.setEmail(email);
+        }
 
         String hashedPassword = passwordEncoder.encode(rawPassword);
 
-        Users user = new Users();
         user.setFullName(fullName);
-        user.setEmail(email);
         user.setPassword_hash(hashedPassword);
         user.setEnabled(false);
 
         SecureRandom secureRandom = new SecureRandom();
-        int otp = 100000 + secureRandom.nextInt(900000);
-        System.out.println("OTP" + otp);
+        String rawOtp = String.valueOf(100000 + secureRandom.nextInt(900000));
+        System.out.println("OTP: " + rawOtp);
 
-        user.setOtpCode(String.valueOf(otp));
+        user.setOtpCode(passwordEncoder.encode(rawOtp));
         user.setOtpExpiry(LocalDateTime.now().plusMinutes(5));
+        user.setOtpAttempts(0);
         user.setOtpSendCount(1);
 
         Users savedUser = userRepository.save(user);
@@ -51,4 +60,6 @@ public class AuthService{
                 "User registered successfully"
         );
     }
+
+
 }
