@@ -61,7 +61,7 @@ public class AuthService{
         );
 
     }
-    public SignupResponseDto verifyOtp(VerifyOtpRequestDto requestDto){
+    public VerifyOtpResponse verifyOtp(VerifyOtpRequestDto requestDto){
         String email = requestDto.getEmail().trim().toLowerCase();
         String enteredOtp = requestDto.getOtp().trim();
 
@@ -92,7 +92,7 @@ public class AuthService{
 
         Users verifiedUser = userRepository.save(user);
 
-        return new SignupResponseDto(
+        return new VerifyOtpResponse(
                 verifiedUser.getEmail(),
                 verifiedUser.isEnabled(),
                 "Email verified successfully"

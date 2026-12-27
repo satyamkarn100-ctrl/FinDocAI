@@ -5,8 +5,6 @@ public class SignupResponseDto {
     private boolean enabled;
     private String message;
 
-    public SignupResponseDto() {
-    }
 
     public SignupResponseDto(String email, boolean enabled, String message) {
         this.email = email;
