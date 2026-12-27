@@ -1,104 +1,119 @@
----
-language:
-- en
-license: mit
-library_name: transformers
-base_model: SCUT-DLVCLab/lilt-roberta-en-base
-pipeline_tag: token-classification
-datasets:
-- Satyamkarn100/FinDoc-AI
-tags:
-- document-ai
-- invoice-extraction
-- lilt
-- token-classification
-- ner
-- doctr
-- fatura
-- findocai
-model-index:
-- name: findocai-lilt-fatura
-  results:
-  - task:
-      type: token-classification
-      name: Invoice Information Extraction (NER)
-    dataset:
-      name: FATURA (Layout-Disjoint Test Split)
-      type: Satyamkarn100/FinDoc-AI
-      split: test_disjoint_2000
-    metrics:
-    - type: f1
-      value: 0.9422
-      name: Micro F1 (seqeval)
-    - type: precision
-      value: 0.9375
-      name: Micro Precision
-    - type: recall
-      value: 0.9471
-      name: Micro Recall
-  - task:
-      type: token-classification
-      name: Invoice Information Extraction (NER)
-    dataset:
-      name: FATURA (In-Layout Holdout Split)
-      type: Satyamkarn100/FinDoc-AI
-      split: test_inlayout_640
-    metrics:
-    - type: f1
-      value: 1.0
-      name: Micro F1 (seqeval)
----
+# FinDocAI — AI-Powered Invoice Extraction & Fintech Analytics Platform
 
-# FinDocAI — LiLT-RoBERTa for Invoice Information Extraction
-
-`findocai-lilt-fatura` is a fine-tuned **[SCUT-DLVCLab/lilt-roberta-en-base](https://huggingface.co/SCUT-DLVCLab/lilt-roberta-en-base)** token classification model built for structured key-value extraction from invoices inside the **FinDocAI** platform.
-
-Unlike random-split baselines that inflate scores via template memorization, this model is trained and evaluated on **strictly layout-disjoint template splits** over real **docTR OCR** word detections from 10,000 FATURA invoices — achieving **`0.9422` entity-level Micro F1** on 2,000 completely unseen invoice layouts.
+**FinDocAI** is a full-stack document intelligence platform that automates structured key-value extraction from financial invoices. It pairs a **Java 21 / Spring Boot** gatekeeper backend and **Next.js** web interface with a dedicated **Python FastAPI** deep learning microservice powered by **docTR OCR** and a custom fine-tuned **LiLT-RoBERTa** model ([`Satyamkarn100/findocai-lilt-fatura`](https://huggingface.co/Satyamkarn100/findocai-lilt-fatura)).
 
 ---
 
-## Model Overview
+## Tech Stack & Architecture
+
+FinDocAI follows a **Gatekeeper + Private AI Microservice** architecture where the Spring Boot backend handles authentication, security, validation, and PostgreSQL persistence, while offloading OCR and transformer inference to a decoupled FastAPI service.
+
+| Layer | Technology | Responsibility |
+| :--- | :--- | :--- |
+| **Frontend** | Next.js (App Router), React, JavaScript | User authentication UI, invoice upload workflow, structured result & analytics views (`localhost:3000`) |
+| **Core Backend (Gatekeeper)** | Java 21, Spring Boot, Spring Security, Spring Data JPA / Hibernate | REST APIs, Argon2id password/OTP security, OTP verification, validation, DB persistence, and DL service orchestration (`localhost:8080`) |
+| **Database** | PostgreSQL (`findoc_db`) | Relational storage for users, verification state, and extracted invoice records |
+| **AI / DL Microservice** | Python, FastAPI, PyTorch, Hugging Face Transformers, docTR | OCR word/bounding-box extraction, 0–1000 spatial normalization, LiLT token classification, and BIO span post-processing |
+| **Fine-Tuned Model** | `Satyamkarn100/findocai-lilt-fatura` (`lilt-roberta-en-base`) | Layout-aware 22-class invoice entity extraction trained on layout-disjoint FATURA splits |
+
+### End-to-End Architecture Flow
+
+1. **Client (`Next.js`)** sends authenticated requests and invoice uploads to the **Spring Boot** backend (CORS configured for `http://localhost:3000`).
+2. **Gatekeeper Backend (`Spring Boot + Spring Security`)** handles user signup, Argon2id hashing, OTP verification, request validation, and persistence in **PostgreSQL (`findoc_db`)**.
+3. **Private AI Service (`FastAPI`)** receives validated documents from the backend, runs the **8-stage docTR + LiLT pipeline**, and returns clean structured JSON fields for storage and frontend display.
+
+---
+
+## Backend Authentication & Security (Implemented)
+
+The core backend implements a decoupled **Signup + OTP Verification** flow with hardened cryptographic defaults:
+
+* **Password & OTP Hashing:** Uses `Argon2PasswordEncoder` (16-byte salt, 32-byte hash, 1 thread, 16 MB memory, 2 iterations) for both user passwords and 6-digit OTP codes — raw OTPs are never stored in PostgreSQL.
+* **Secure OTP Lifecycle:**
+  * Generated via `java.security.SecureRandom` (6-digit numeric code).
+  * **5-minute expiration** (`otpExpiry`) enforced at verification time.
+  * **Brute-force protection:** Maximum **3 failed attempts** (`otpAttempts`) before locking verification and requiring re-registration.
+  * **Re-registration handling:** Unverified accounts can re-register to refresh credentials and OTP; verified accounts (`enabled = true`) are protected against duplicate registration.
+  * **Post-verification cleanup:** Clears `otpCode`, `otpExpiry`, and `otpAttempts` immediately upon activation.
+* **Clean DTO Decoupling:** Separate request/response contracts (`SignupRequestDto` / `SignupResponseDto` and `VerifyOtpRequestDto` / `VerifyOtpResponse`) so signup and verification payloads can evolve independently (e.g., adding JWT tokens to verification/login later).
+
+### Auth API Endpoints
+
+| Method | Endpoint | Request DTO | Response DTO | Status |
+| :--- | :--- | :--- | :--- | :---: |
+| `POST` | `/api/users/register` | `SignupRequestDto` (`fullName`, `email`, `password`) | `SignupResponseDto` (`email`, `enabled`, `message`) | Verified |
+| `POST` | `/api/users/register/verify-otp` | `VerifyOtpRequestDto` (`email`, `otp`) | `VerifyOtpResponse` (`email`, `enabled`, `message`) | Verified |
+
+**Example — Register (`POST /api/users/register`):**
+```json
+{
+  "fullName": "Satyam Karn",
+  "email": "user@example.com",
+  "password": "StrongPassword@123"
+}
+```
+
+**Example — Verify OTP (`POST /api/users/register/verify-otp`):**
+```json
+{
+  "email": "user@example.com",
+  "otp": "705814"
+}
+```
+
+**Response (`200 OK`):**
+```json
+{
+  "email": "user@example.com",
+  "enabled": true,
+  "message": "Email verified successfully"
+}
+```
+
+---
+
+## AI / Deep Learning Service (8-Stage Extraction Pipeline)
+
+Inside the FastAPI deep learning service, each uploaded invoice goes through an 8-stage pipeline:
+
+1. **docTR OCR Extraction:** Detects word strings and normalized bounding boxes from uploaded PDF/image invoices.
+2. **Coordinate Normalization & Clamping:** Converts coordinates to top-left integer boxes in `[0, 1000]` and clamps out-of-range values to prevent embedding index crashes.
+3. **Subword Tokenization & Alignment:** Tokenizes words with `LayoutLMv3Tokenizer` and aligns word-level boxes to subwords using `word_ids()`.
+4. **Sliding-Window Chunking:** Splits long documents into 512-token chunks (`stride=128`) with `[0, 0, 0, 0]` bounding boxes assigned to special tokens.
+5. **LiLT Forward Pass:** Runs parallel text and 2D layout streams fused via Bidirectional Attention Complementation Mechanism (BiACM).
+6. **Logits & Tag Decoding:** Applies `argmax` over token logits and maps class indices via `id2label`.
+7. **Subword Deduplication:** Keeps the first subword prediction per word using `word_ids()`.
+8. **BIO Span Merging & Validation:** Merges `B-`/`I-` sequences into structured JSON entities, paired with rule-based checks (GSTIN regex/proximity resolution and financial arithmetic verification `sub_total - discount + tax ≈ total`).
+
+---
+
+## Fine-Tuned Model Overview (`findocai-lilt-fatura`)
+
+`findocai-lilt-fatura` is a fine-tuned **[SCUT-DLVCLab/lilt-roberta-en-base](https://huggingface.co/SCUT-DLVCLab/lilt-roberta-en-base)** token classification model trained and benchmarked on **strictly layout-disjoint template splits** over real **docTR OCR** outputs from 10,000 FATURA invoices.
 
 | Property | Value |
 | :--- | :--- |
-| **Model ID** | `Satyamkarn100/findocai-lilt-fatura` |
+| **Hugging Face Model** | [`Satyamkarn100/findocai-lilt-fatura`](https://huggingface.co/Satyamkarn100/findocai-lilt-fatura) |
 | **Base Architecture** | `SCUT-DLVCLab/lilt-roberta-en-base` (Language-Independent Layout Transformer) |
 | **Task** | Token Classification (Canonical BIO Entity Extraction, 22 Entity Types) |
-| **OCR Engine** | Precomputed **docTR** word detections (`[x0, y0, x1, y1]` normalized to `0–1000`, top-left origin) |
-| **Dataset** | [Satyamkarn100/FinDoc-AI](https://huggingface.co/datasets/Satyamkarn100/FinDoc-AI) (FATURA 10K) |
+| **Dataset Source** | [`Satyamkarn100/FinDoc-AI`](https://huggingface.co/datasets/Satyamkarn100/FinDoc-AI) (FATURA 10K) |
 | **Best Checkpoint** | Epoch 4 (Validation Micro F1: `0.9625`) |
 | **Training Hardware** | Kaggle 2× Tesla T4 GPUs (`fp16`) |
 | **License** | MIT |
 
----
+### Dataset & Zero-Leakage Split Strategy
 
-## Supported Entity Schema (22 Classes)
-
-| Category | Entities |
-| :--- | :--- |
-| **Invoice Metadata** | `TITLE`, `NUMBER`, `PO_NUMBER`, `DATE`, `DUE_DATE` |
-| **Seller Details** | `SELLER_NAME`, `SELLER_ADDRESS`, `SELLER_EMAIL`, `SELLER_SITE`, `GSTIN_SELLER` |
-| **Buyer & Shipping** | `CUSTOMER`, `SHIP_TO`, `GSTIN` |
-| **Financials & Totals** | `SUB_TOTAL`, `DISCOUNT`, `TAX`, `TOTAL`, `AMOUNT_DUE`, `TOTAL_WORDS` |
-| **Terms & Notes** | `PAYMENT_DETAILS`, `CONDITIONS`, `NOTE` |
-
----
-
-## Dataset & Zero-Leakage Split Strategy
-
-To separate layout memorization from genuine structural generalization, invoice templates (`template_id`) are strictly isolated across `train`, `val`, and `test_disjoint` with programmatic zero-overlap assertions:
+To separate template memorization from true structural generalization, invoice templates (`template_id`) are strictly isolated across splits with programmatic zero-overlap assertions:
 
 | Split | Invoices | Template Overlap with Train | Purpose |
 | :--- | :---: | :---: | :--- |
 | **Train** | 5,760 | — | Model fine-tuning |
 | **Validation** | 1,600 | 0% (Unseen) | Checkpoint selection (`metric_for_best_model="f1"`) |
-| **Test (In-Layout Holdout)** | 640 | 100% (Seen) | Benchmark on known vendor templates |
-| **Test (Layout-Disjoint)** | 2,000 | 0% (Unseen) | Primary benchmark for unseen template generalization |
+| **Test (In-Layout Holdout)** | 640 | 100% (Seen) | Measures performance on known vendor layouts |
+| **Test (Layout-Disjoint)** | 2,000 | 0% (Unseen) | Primary benchmark for unseen invoice generalization |
 
-### Preprocessing & Label Alignment
-* **Coordinate Alignment:** Raw FATURA annotations (bottom-left PDF origin) are transformed to top-left `0–1000` integer coordinates (`flip_y=True`) to match docTR OCR bounding boxes and LiLT's 2D spatial embeddings.
-* **BIO Label Assignment:** OCR words are aligned to ground-truth entity spans using vectorized Intersection-over-Word-Area (`IoA ≥ 0.50`), breaking ties by highest overlap score.
-* **Long-Document Handling:** Tokenized using `LayoutLMv3Tokenizer` with a 512-token sliding window (`stride=128`) and `-100` label masking on non-initial subwords.
+* **Coordinate Alignment:** Raw FATURA bottom-left PDF boxes are flipped (`flip_y=True`) and normalized to top-left `0–1000` integer coordinates to match docTR and LiLT embeddings.
+* **BIO Labeling:** OCR words are mapped to ground-truth entity boxes via vectorized Intersection-over-Word-Area (`IoA ≥ 0.50`), breaking ties by highest overlap.
 
 ---
 
@@ -138,13 +153,19 @@ To separate layout memorization from genuine structural generalization, invoice 
 | `GSTIN` | 0.5000 | 0.6667 | **0.5714** | 600 |
 | `GSTIN_SELLER` | 0.0000 | 0.0000 | **0.0000** | 400 |
 
-Full reports and raw metrics are included in [`classification_reports.txt`](./classification_reports.txt) and [`eval_metrics.json`](./eval_metrics.json).
+### Training Hyperparameters
+
+* **Epochs:** 5 (best checkpoint selected at Epoch 4)
+* **Learning Rate:** `5e-5` with 10% linear warmup
+* **Effective Batch Size:** 32 (`per_device_train_batch_size=8`, `gradient_accumulation_steps=2`, 2× T4 GPUs)
+* **Weight Decay:** `0.01`
+* **Precision:** `fp16`
 
 ---
 
-## Quick Usage (with BIO Entity Merging)
+## Quick Model Inference Example
 
-> **Important:** Bounding boxes must be integer coordinates normalized and clamped to `[0, 1000]` using a **top-left origin** (`[x0, y0, x1, y1]`).
+> **Note:** Input bounding boxes must be integers normalized and clamped to `[0, 1000]` with a **top-left origin** (`[x0, y0, x1, y1]`).
 
 ```python
 import torch
@@ -156,42 +177,15 @@ tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
 model = AutoModelForTokenClassification.from_pretrained(MODEL_ID)
 model.eval()
 
-def clamp_box(box):
-    return [max(0, min(1000, int(c))) for c in box]
-
-def merge_bio_entities(words, labels):
-    entities = {}
-    current_label, current_tokens = None, []
-
-    def flush():
-        if current_label and current_tokens:
-            entities.setdefault(current_label, []).append(" ".join(current_tokens))
-
-    for word, tag in zip(words, labels):
-        if tag.startswith("B-"):
-            flush()
-            current_label = tag[2:]
-            current_tokens = [word]
-        elif tag.startswith("I-") and current_label == tag[2:]:
-            current_tokens.append(word)
-        else:
-            flush()
-            current_label, current_tokens = None, []
-    flush()
-    return entities
-
-# Example OCR output (words + 0–1000 top-left normalized boxes)
 words = ["INVOICE", "#", "INV-2026-001", "Date:", "15-Nov-2026", "Total", "$1,250.00"]
 boxes = [
-    clamp_box(b) for b in [
-        [50, 40, 180, 65],
-        [185, 40, 200, 65],
-        [205, 40, 360, 65],
-        [50, 90, 110, 115],
-        [120, 90, 260, 115],
-        [650, 780, 730, 805],
-        [750, 780, 890, 805],
-    ]
+    [50, 40, 180, 65],
+    [185, 40, 200, 65],
+    [205, 40, 360, 65],
+    [50, 90, 110, 115],
+    [120, 90, 260, 115],
+    [650, 780, 730, 805],
+    [750, 780, 890, 805],
 ]
 
 encoding = tokenizer(
@@ -203,69 +197,46 @@ encoding = tokenizer(
 )
 
 with torch.no_grad():
-    pred_ids = model(**encoding).logits.argmax(dim=-1)[0].tolist()
+    logits = model(**encoding).logits
+    pred_ids = logits.argmax(dim=-1)[0].tolist()
 
-# Deduplicate subwords (keep first subword prediction per word)
 word_ids = encoding.word_ids(batch_index=0)
-word_labels = ["O"] * len(words)
 seen = set()
 for idx, wid in enumerate(word_ids):
     if wid is not None and wid not in seen:
         seen.add(wid)
-        word_labels[wid] = model.config.id2label[pred_ids[idx]]
-
-print(merge_bio_entities(words, word_labels))
+        print(f"{words[wid]:<15} -> {model.config.id2label[pred_ids[idx]]}")
 ```
 
 ---
 
-## Production Pipeline Integration (FinDocAI)
+## Known Model Limitations & Production Mitigations
 
-Inside the **FinDocAI** FastAPI deep learning service, `findocai-lilt-fatura` runs as part of an end-to-end extraction pipeline:
-
-1. **OCR Extraction:** Extract word texts and bounding boxes from uploaded PDFs/images using **docTR**.
-2. **Normalization & Clamping:** Convert coordinates to top-left `[0, 1000]` integers and clamp out-of-bounds values.
-3. **Tokenization & Chunking:** Align subwords to word boxes via `word_ids()`, chunking long invoices across 512-token windows with `[0, 0, 0, 0]` special-token boxes.
-4. **LiLT Inference:** Run parallel text + 2D layout streams via BiACM cross-modal attention.
-5. **Post-Processing:** Deduplicate subwords, merge BIO spans into structured JSON, and apply deterministic checks (such as GSTIN regex disambiguation and `sub_total - discount + tax ≈ total` validation).
+* **Synthetic Benchmark Domain:** FATURA consists of digitally rendered synthetic invoices. Performance on skewed or mobile-captured real-world scans depends on OCR quality and benefits from downstream validation (`sub_total - discount + tax ≈ total`).
+* **Granular Tax IDs (`GSTIN_SELLER`):** Limited training template diversity causes fallback to generic `GSTIN` predictions on unseen layouts (`0.0000` F1 for `GSTIN_SELLER`). FinDocAI resolves seller vs. buyer tax IDs using 15-character GSTIN regex matching and spatial proximity to seller/customer blocks.
+* **Address Block Ambiguity (`CUSTOMER` vs. `SHIP_TO`):** Swapped or unlabeled billing/shipping columns occasionally cause overlap between `CUSTOMER` (`0.8883`) and `SHIP_TO` (`0.8294`).
+* **Discount Formatting (`DISCOUNT`):** Unseen discount label styles account for the drop to `0.6250` F1.
 
 ---
 
-## Training Hyperparameters
+## Development Roadmap
 
-| Hyperparameter | Value |
-| :--- | :--- |
-| **Epochs** | 5 (Best checkpoint: Epoch 4) |
-| **Learning Rate** | `5e-5` (10% linear warmup) |
-| **Effective Batch Size** | 32 (`per_device_train_batch_size=8`, `gradient_accumulation_steps=2`, 2× T4 GPUs) |
-| **Weight Decay** | `0.01` |
-| **Precision** | `fp16` |
-| **Max Sequence Length** | 512 (`stride=128`) |
+### Completed
+* [x] Zero-leakage layout-disjoint dataset pipeline and `findocai-lilt-fatura` fine-tuning (`0.9422` unseen Micro F1)
+* [x] Model published to Hugging Face Hub (`Satyamkarn100/findocai-lilt-fatura`) with verified inference pipeline
+* [x] Spring Boot + PostgreSQL (`findoc_db`) backend foundation with `Argon2PasswordEncoder`
+* [x] Decoupled Signup & 6-digit OTP verification APIs (`/api/users/register`, `/api/users/register/verify-otp`) verified end-to-end
 
----
-
-## Known Limitations & Error Analysis
-
-* **Synthetic Benchmark Domain:** FATURA consists of clean, digitally rendered synthetic invoices. Real-world noisy scans, skewed captures, or mobile photos depend heavily on OCR accuracy and benefit from downstream rule-based verification (`sub_total - discount + tax ≈ total`).
-* **Rare Tax ID Disambiguation (`GSTIN_SELLER`):** Limited template diversity for `GSTIN_SELLER` causes the model to fall back to generic `GSTIN` predictions on unseen layouts (`0.0000` F1 for `GSTIN_SELLER`). In FinDocAI, seller vs. buyer GSTINs are resolved using 15-character regex matching paired with spatial proximity to seller/customer blocks.
-* **Address Block Ambiguity (`CUSTOMER` vs. `SHIP_TO`):** On unseen layouts where billing and shipping blocks are swapped or lack explicit headers, occasional confusion occurs between `CUSTOMER` (`0.8883`) and `SHIP_TO` (`0.8294`).
-* **Discount Label Variance (`DISCOUNT`):** Unseen discount phrasing accounts for the drop to `0.6250` F1.
-
----
-
-## Citation
-
-```bibtex
-@misc{karn2026findocai_lilt_fatura,
-  title  = {FinDocAI: LiLT-RoBERTa for Layout-Disjoint Invoice Information Extraction},
-  author = {Satyam Karn},
-  year   = {2026},
-  url    = {[https://huggingface.co/Satyamkarn100/findocai-lilt-fatura](https://huggingface.co/Satyamkarn100/findocai-lilt-fatura)}
-}
-```
+### In Progress / Next Up
+* [ ] DTO Bean Validation (`@Valid`) and Global Exception Handler (`@RestControllerAdvice`) for clean `400` responses
+* [ ] Real OTP email delivery (SMTP) + Resend OTP rate-limited flow
+* [ ] Login & JWT authentication with locked-down `SecurityConfig` routes
+* [ ] Next.js frontend integration for Auth + Invoice Upload & Extraction Dashboard
+* [ ] Spring Boot ↔ FastAPI invoice upload orchestration & PostgreSQL persistence
+* [ ] v2 enhancements: `@Async` extraction jobs, SHA-256 document deduplication, and `Bucket4j` rate limiting
 
 ---
 
 ## Author
 
-Developed by **Satyam Karn** (`Satyamkarn100`) as part of the **FinDocAI** platform.
+Developed by **Satyam Karn** (`Satyamkarn100` / `satyamkarn100-ctrl`).
