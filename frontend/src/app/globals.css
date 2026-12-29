@@ -558,3 +558,18 @@ input {
   .reg-hero { display: none; }
   .reg-nav-right span { display: none; }
 }
+
+
+
+.home-lgn {
+    min-height: 100vh;
+
+    background-image: url("/Neon Circuit Grid Background.png");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
