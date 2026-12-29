@@ -561,15 +561,26 @@ input {
 
 
 
-.home-lgn {
+main {
     min-height: 100vh;
+    position: relative;
+    isolation: isolate;
+}
 
-    background-image: url("/Neon Circuit Grid Background.png");
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
+.background {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+}
 
+header {
     display: flex;
     justify-content: center;
-    align-items: center;
+    color: white;
+    padding: 20px;
 }
+
+.Home-navbar {
+    color: white;
+}
+  
