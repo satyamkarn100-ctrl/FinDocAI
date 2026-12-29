@@ -21,6 +21,35 @@ public class AuthService{
         this.passwordEncoder = passwordEncoder;
     }
 
+    public SigninResponseDto login(SigninRequestDto signinRequestDto){
+        String email = signinRequestDto.getEmail().toLowerCase(Locale.ROOT).trim();
+        String password = signinRequestDto.getPassword();
+
+        Users user = userRepository.findByEmail(email).orElseThrow(
+                () -> new RuntimeException("Invalid email or password"));
+
+        if (!passwordEncoder.matches(password,user.getPassword_hash())){
+            throw new RuntimeException("Invalid email or password");
+
+        }
+
+        if (!user.isEnabled()){
+            throw new RuntimeException("Please verify your email first");
+        }
+
+
+        return new SigninResponseDto(
+                user.getEmail(),
+                "Login successful",
+                user.getFullName(),
+                user.isEnabled()
+
+        );
+
+
+    }
+
+
     public SignupResponseDto register(SignupRequestDto requestDto) {
 
         String fullName = requestDto.getFullName().trim();
