@@ -82,7 +82,7 @@ export default function RegisterPage() {
     try {
       setLoading(true);
       const res = await axios.post(
-        "http://localhost:8080/api/auth/verify-otp",
+        "http://localhost:8080/api/users/register/verify-otp",
         {
           email: form.email.trim(),
           otp: otp.trim(),
@@ -90,7 +90,7 @@ export default function RegisterPage() {
       );
 
       localStorage.setItem("token", res.data.token);
-      router.push("/dashboard");
+      router.push("/home");
     } catch (err) {
       setError(err.response?.data?.message || "Invalid or expired OTP.");
     } finally {

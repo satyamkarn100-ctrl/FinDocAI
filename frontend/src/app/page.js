@@ -1,13 +1,16 @@
 "use client";
 
 import {useState} from "react";
+import { useRouter } from "next/navigation";
+import axios from "axios";
 import Image from "next/image";
 import Link from "next/link";
 
 export default function LoginPage() {
+    const router = useRouter();
     const [email,setEmail] = useState("");
     const [password,setPassword] = useState("");
-    const [errors,setErrors] = useState({});
+    const [errorMsg, setErrorMsg] = useState("");
 
     // // Password rules
     // const hasMinLength = password.length >= 8;
@@ -17,10 +20,24 @@ export default function LoginPage() {
     // const hasSpecialCharacter =
     // /[!@#$%^&*]/.test(password);
 
-    function handleSubmit(event) {
-        event.preventDefault();
+    async function handleSubmit(event) {
 
-        const newErrors={};
+        event.preventDefault();
+        setErrorMsg("");
+
+        try {
+          const res = await axios.post("http://localhost:8080/api/users/login",{
+            email,password,
+          });
+
+          localStorage.setItem("user",JSON.stringify(res.data));
+
+          router.push("/home");
+        } catch(err){
+          setErrorMsg(
+            err.response?.data?.message || "Invalid email or password"
+          );
+        }
 
   }
   return (
@@ -115,6 +132,12 @@ export default function LoginPage() {
               <Link href="/forgot-password" className="forget-password-link">
                 Forgot password?
               </Link>
+
+              {errorMsg && (
+                <p style={{ color: "#dc2626", fontSize: "14px", margin: "4px 0" }}>
+                  {errorMsg}
+                </p>
+              )}
 
             <button type="submit" className="sign-in-form-button">
               Sign In
