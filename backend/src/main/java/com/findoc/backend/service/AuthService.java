@@ -1,18 +1,25 @@
 package com.findoc.backend.service;
+
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Locale;
 
+import com.findoc.backend.dto.SigninRequestDto;
+import com.findoc.backend.dto.SigninResponseDto;
+import com.findoc.backend.dto.SignupRequestDto;
+import com.findoc.backend.dto.SignupResponseDto;
+import com.findoc.backend.dto.VerifyOtpRequestDto;
+import com.findoc.backend.dto.VerifyOtpResponse;
 import com.findoc.backend.entity.Users;
 import com.findoc.backend.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import com.findoc.backend.dto.*;
 
 @Service
-public class AuthService{
-    private UserRepository userRepository;
-    private PasswordEncoder passwordEncoder;
+public class AuthService {
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public AuthService(
             UserRepository userRepository,
@@ -21,46 +28,48 @@ public class AuthService{
         this.passwordEncoder = passwordEncoder;
     }
 
-    public SigninResponseDto login(SigninRequestDto signinRequestDto){
+    public SigninResponseDto login(SigninRequestDto signinRequestDto) {
+        if (signinRequestDto.getEmail() == null || signinRequestDto.getPassword() == null) {
+            throw new RuntimeException("Email and password are required");
+        }
+
         String email = signinRequestDto.getEmail().toLowerCase(Locale.ROOT).trim();
         String password = signinRequestDto.getPassword();
 
-        Users user = userRepository.findByEmail(email).orElseThrow(
-                () -> new RuntimeException("Invalid email or password"));
+        Users user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Invalid email or password"));
 
-        if (!passwordEncoder.matches(password,user.getPassword_hash())){
+        if (!passwordEncoder.matches(password, user.getPassword_hash())) {
             throw new RuntimeException("Invalid email or password");
-
         }
 
-        if (!user.isEnabled()){
+        if (!user.isVerified()) {
             throw new RuntimeException("Please verify your email first");
         }
 
+        if (!user.isEnabled()) {
+            throw new RuntimeException("Your account has been disabled");
+        }
 
         return new SigninResponseDto(
                 user.getEmail(),
                 "Login successful",
                 user.getFullName(),
                 user.isEnabled()
-
         );
-
-
     }
 
-
     public SignupResponseDto register(SignupRequestDto requestDto) {
-
         String fullName = requestDto.getFullName().trim();
-        String email = requestDto.getEmail().trim().toLowerCase();
+        String email = requestDto.getEmail().trim().toLowerCase(Locale.ROOT);
         String rawPassword = requestDto.getPassword();
 
         Users user = userRepository.findByEmail(email).orElse(null);
 
-        if (user != null && user.isEnabled()) {
+        if (user != null && user.isVerified()) {
             throw new RuntimeException("Email is already registered");
         }
+
         if (user == null) {
             user = new Users();
             user.setEmail(email);
@@ -71,6 +80,7 @@ public class AuthService{
         user.setFullName(fullName);
         user.setPassword_hash(hashedPassword);
         user.setEnabled(false);
+        user.setVerified(false);
 
         SecureRandom secureRandom = new SecureRandom();
         String rawOtp = String.valueOf(100000 + secureRandom.nextInt(900000));
@@ -88,33 +98,39 @@ public class AuthService{
                 savedUser.isEnabled(),
                 "User registered successfully"
         );
-
     }
-    public VerifyOtpResponse verifyOtp(VerifyOtpRequestDto requestDto){
-        String email = requestDto.getEmail().trim().toLowerCase();
+
+    public VerifyOtpResponse verifyOtp(VerifyOtpRequestDto requestDto) {
+        if (requestDto.getEmail() == null || requestDto.getOtp() == null) {
+            throw new RuntimeException("Email and OTP are required");
+        }
+
+        String email = requestDto.getEmail().trim().toLowerCase(Locale.ROOT);
         String enteredOtp = requestDto.getOtp().trim();
 
-        Users user = userRepository.findByEmail(email).
-                orElseThrow(
-                        () -> new RuntimeException("User not found"));
+        Users user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
 
-        if (user.isEnabled()){
+        if (user.isVerified()) {
             throw new RuntimeException("User is already verified");
         }
-        if (user.getOtpAttempts() >=3){
-            throw new RuntimeException("Too many failed attempts. Please register again.");
 
+        if (user.getOtpAttempts() >= 3) {
+            throw new RuntimeException("Too many failed attempts. Please register again.");
         }
-        if (user.getOtpExpiry() == null || LocalDateTime.now().
-                isAfter(user.getOtpExpiry())){
+
+        if (user.getOtpExpiry() == null || LocalDateTime.now().isAfter(user.getOtpExpiry())) {
             throw new RuntimeException("OTP has expired");
         }
+
         if (user.getOtpCode() == null || !passwordEncoder.matches(enteredOtp, user.getOtpCode())) {
             user.setOtpAttempts(user.getOtpAttempts() + 1);
             userRepository.save(user);
             throw new RuntimeException("Invalid OTP");
         }
+
         user.setEnabled(true);
+        user.setVerified(true);
         user.setOtpCode(null);
         user.setOtpExpiry(null);
         user.setOtpAttempts(0);
@@ -127,6 +143,4 @@ public class AuthService{
                 "Email verified successfully"
         );
     }
-
-
 }
