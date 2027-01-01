@@ -718,17 +718,19 @@ header {
     min-height: 100vh;
 }
 
-.navbar {
-    height: 70px;
-
+.navbar-lgn {
     display: flex;
-    align-items: center;
-    gap: 18px;
-
-    padding: 0 25px;
-
-    background: white;
-    border-bottom: 1px solid #e2e8f0;
+  justify-content: center; /* Horizontal center (beech mein) */
+  align-items: center;     /* Vertical center */
+  height: 64px;            /* Navbar ki height */
+  width: 100%;
+  border-bottom: 1px solid #e5e7eb;
+}
+.logo {
+  text-decoration: none;
+  font-size: 20px;
+  font-weight: 700;
+  color: #111827;
 }
 
 .navbar h2 {
@@ -745,3 +747,29 @@ header {
 }
 
 
+.dashboard-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+.card {
+    border: 1px solid #d1d5db;
+    border-radius: 12px;
+    padding: 24px;
+    background: #ffffff;
+    min-height: 150px;
+}
+
+.extract-inv-card {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+.card2{
+    border: 1px solid #d1d5db;
+    padding: 150px;
+    background: #ffffff;
+    min-height: 150px;
+}
