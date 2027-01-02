@@ -746,13 +746,40 @@ header {
 }
 
 .navbar-lgn {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 64px;
+
   display: flex;
   justify-content: center;
   align-items: center;
-  height: 64px;
-  width: 100%;
+
+  background: #ffffff;
   border-bottom: 1px solid #e5e7eb;
+  z-index: 50;
 }
+
+.home-main {
+  min-height: 100vh;
+  padding-top: 64px; /* Fixed navbar ki height jitna gap */
+  position: static;
+  isolation: auto;   /* Taaki sidebar (z-index: 100) navbar se upar khule aur cards neeche rahein */
+}
+
+.sidebar-open-btn {
+  position: absolute;
+  left: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: #111827;
+  cursor: pointer;
+}
+
 
 .navbar-lgn .logo {
   text-decoration: none;
