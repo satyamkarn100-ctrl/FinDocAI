@@ -73,7 +73,12 @@ export default function Home() {
           <div className="left-cards">
             <div className="dashboard-cards">
               <div className="card">
-                <h3>Drop Invoice PDF or image here or browse file</h3>
+                <h3>Drop Invoice PDF or image here or <br />
+                  <input type="file"
+                          accept=".png,.pdf,.jpg,.jpeg"
+                          />
+
+                </h3>
               </div>
             </div>
 
